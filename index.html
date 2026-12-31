@@ -90,7 +90,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
 <a class="skip" href="#main">本文へ</a>
 <header><div class="wrap">
   <h1>倉庫帖<span class="en">SOUKO-CHO — CRATES ON THE VERMILION MARKS</span></h1>
-  <p class="lede">木箱を押して、朱の印の上へすべて収める倉庫パズルです。引くことはできません。隅へ押し込めば詰みますが、手戻りで何度でも立て直せます。全10面、押した回数が少ないほど星が増えます。</p>
+  <p class="lede">木箱を押して、朱の印の上へすべて収める倉庫パズルです。引くことはできません。隅や壁際へ押し込めば詰みますが、詰みはその場で知らせ、手戻りで何度でも立て直せます。全10面、押した回数が少ないほど星が増えます。</p>
 </div></header>
 <main id="main" class="wrap">
   <section class="panel" aria-labelledby="h-record">
@@ -140,7 +140,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
         <button class="btn" id="undoBtn" type="button">一手戻す（U）</button>
         <button class="btn" id="resetBtn" type="button">面を最初から（R）</button>
       </div>
-      <p class="note">矢印キー・<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>、盤面のスワイプでも動きます。途中経過は自動で保存され、再読み込みで続きから遊べます。</p>
+      <p class="note">矢印キー・<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>、盤面のスワイプでも動きます。途中経過は面ごとに自動で保存され、面を切り替えても再読み込みしても続きから遊べます。面のボタンに「途中」と出る面は続きがあります。</p>
     </div>
   </section>
 </main>
@@ -178,7 +178,7 @@ function parseLevel(i){
   return {w:Math.max(...rows.map(r=>r.length)),h:rows.length,walls,targets,boxes,player};
 }
 function sanitize(raw){
-  const d={unlocked:1,stars:{},best:{},sound:true,current:0,progress:null};
+  const d={unlocked:1,stars:{},best:{},sound:true,current:0,progresses:{}};
   if(!raw||typeof raw!=="object")return d;
   if(Number.isInteger(raw.unlocked))d.unlocked=Math.min(LEVELS.length,Math.max(1,raw.unlocked));
   if(typeof raw.sound==="boolean")d.sound=raw.sound;
@@ -189,14 +189,14 @@ function sanitize(raw){
         const v=raw[src][i];
         if(src==="stars"&&Number.isInteger(v)&&v>=1&&v<=3)d.stars[i]=v;
         if(src==="best"&&v&&Number.isInteger(v.moves)&&Number.isInteger(v.pushes)&&v.moves>=0&&v.pushes>=0)
-          d.best[i]={moves:v.moves,pushes:v.pushes};
+          d.best[i]={moves:Math.min(99999,v.moves),pushes:Math.min(9999,v.pushes)};
       }
     }
   }
-  const p=raw.progress;
-  if(p&&Number.isInteger(p.level)&&p.level>=0&&p.level<d.unlocked&&Array.isArray(p.boxes)
-     &&Array.isArray(p.player)&&Number.isInteger(p.moves)&&Number.isInteger(p.pushes)&&p.moves>=0&&p.pushes>=0){
-    const L=parseLevel(p.level),seen=new Set();let ok=p.boxes.length===L.boxes.length;
+  const cleanProgress=(p,lv)=>{
+    if(!p||typeof p!=="object"||!Array.isArray(p.boxes)||!Array.isArray(p.player)
+       ||!Number.isInteger(p.moves)||!Number.isInteger(p.pushes)||p.moves<0||p.pushes<0)return null;
+    const L=parseLevel(lv),seen=new Set();let ok=p.boxes.length===L.boxes.length;
     const boxes=[];
     for(const b of p.boxes){
       if(!Array.isArray(b)||!Number.isInteger(b[0])||!Number.isInteger(b[1])){ok=false;break;}
@@ -206,7 +206,19 @@ function sanitize(raw){
     }
     const pl=p.player;
     if(ok&&(!Number.isInteger(pl[0])||!Number.isInteger(pl[1])||pl[0]<0||pl[1]<0||pl[0]>=L.w||pl[1]>=L.h||L.walls.has(key(pl[0],pl[1]))||seen.has(key(pl[0],pl[1]))))ok=false;
-    if(ok)d.progress={level:p.level,boxes,player:[pl[0],pl[1]],moves:p.moves,pushes:p.pushes};
+    if(!ok)return null;
+    return {boxes,player:[pl[0],pl[1]],moves:Math.min(99999,p.moves),pushes:Math.min(9999,p.pushes)};
+  };
+  if(raw.progresses&&typeof raw.progresses==="object"){
+    for(let i=0;i<d.unlocked;i++){
+      const c=cleanProgress(raw.progresses[i],i);
+      if(c)d.progresses[i]=c;
+    }
+  }
+  const oldP=raw.progress; /* 旧形式（1面分だけ）からの引き継ぎ */
+  if(oldP&&Number.isInteger(oldP.level)&&oldP.level>=0&&oldP.level<d.unlocked&&!d.progresses[oldP.level]){
+    const c=cleanProgress(oldP,oldP.level);
+    if(c)d.progresses[oldP.level]=c;
   }
   return d;
 }
@@ -220,23 +232,59 @@ function save(){
 let level=data.current,board=parseLevel(level),boxes,player,moves,pushes,history=[],cleared=false;
 function startLevel(i,keepProgress){
   level=i;board=parseLevel(i);history=[];cleared=false;
-  const p=data.progress;
-  if(keepProgress&&p&&p.level===i){boxes=p.boxes.map(b=>[...b]);player=[...p.player];moves=p.moves;pushes=p.pushes;}
+  const p=data.progresses[i];
+  if(keepProgress&&p){boxes=p.boxes.map(b=>[...b]);player=[...p.player];moves=p.moves;pushes=p.pushes;}
   else{boxes=board.boxes.map(b=>[...b]);player=[...board.player];moves=0;pushes=0;}
   data.current=i;saveProgress();render();
 }
 function saveProgress(){
-  data.progress={level,boxes:boxes.map(b=>[...b]),player:[...player],moves,pushes};
+  if(cleared)delete data.progresses[level];
+  else data.progresses[level]={boxes:boxes.map(b=>[...b]),player:[...player],moves,pushes};
   save();
 }
 function boxAt(x,y){return boxes.findIndex(b=>b[0]===x&&b[1]===y);}
 function isWall(x,y){return board.walls.has(key(x,y));}
 function onTargetCount(){return boxes.filter(b=>board.targets.has(key(b[0],b[1]))).length;}
-function cornered(){
-  return boxes.some(([x,y])=>!board.targets.has(key(x,y))&&
-    ((isWall(x-1,y)||isWall(x+1,y))&&(isWall(x,y-1)||isWall(x,y+1)))&&
-    ((isWall(x-1,y)&&isWall(x,y-1))||(isWall(x+1,y)&&isWall(x,y-1))||(isWall(x-1,y)&&isWall(x,y+1))||(isWall(x+1,y)&&isWall(x,y+1))));
+function deadlocked(){
+  /* 詰みの種類を返す: "corner" 隅 / "wall" 壁際で印のない区間 / "block" 2x2の固まり / null */
+  const boxSet=new Set(boxes.map(b=>key(b[0],b[1])));
+  const solid=(x,y)=>isWall(x,y)||boxSet.has(key(x,y));
+  for(const [x,y] of boxes){
+    if(board.targets.has(key(x,y)))continue;
+    const wL=isWall(x-1,y),wR=isWall(x+1,y),wU=isWall(x,y-1),wD=isWall(x,y+1);
+    if((wL||wR)&&(wU||wD))return "corner";
+    /* 壁際に張り付いた箱は壁沿いにしか動けない。その区間に印がなく、
+       壁に切れ目（離れられる場所）もなければ詰み。 */
+    const dirs=[[0,-1,wU],[0,1,wD],[-1,0,wL],[1,0,wR]];
+    for(const [dx,dy,against] of dirs){
+      if(!against)continue;
+      let alive=false;
+      for(const sgn of [1,-1]){
+        let cx=x,cy=y;
+        while(true){
+          cx+=dy*sgn;cy+=dx*sgn; /* 壁沿いの方向へ進む */
+          if(isWall(cx,cy))break;
+          if(board.targets.has(key(cx,cy))){alive=true;break;}
+          if(!isWall(cx+dx,cy+dy)){alive=true;break;} /* 壁に切れ目があり離れられる */
+        }
+        if(alive)break;
+      }
+      if(!alive)return "wall";
+    }
+  }
+  for(let y=0;y<board.h-1;y++)for(let x=0;x<board.w-1;x++){
+    const cells=[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
+    if(cells.every(([cx,cy])=>solid(cx,cy))
+       &&cells.some(([cx,cy])=>boxSet.has(key(cx,cy))&&!board.targets.has(key(cx,cy))))
+      return "block";
+  }
+  return null;
 }
+const DEAD_MSG={
+  corner:"箱が隅に入って動かせません。「一手戻す」で立て直しましょう。",
+  wall:"箱が壁際に張り付き、印まで運べなくなりました。「一手戻す」で立て直しましょう。",
+  block:"箱が固まって動かせなくなりました。「一手戻す」で立て直しましょう。"
+};
 let audio=null;
 function beep(freq,dur){
   if(!data.sound)return;
@@ -266,7 +314,8 @@ function move(dx,dy){
   player=[nx,ny];moves++;
   if(onTargetCount()===boxes.length){finish();return;}
   saveProgress();render();
-  if(cornered())setStatus("箱が隅に入って動かせません。「一手戻す」で立て直しましょう。",true);
+  const dead=deadlocked();
+  if(dead)setStatus(DEAD_MSG[dead],true);
 }
 function finish(){
   cleared=true;
@@ -276,7 +325,7 @@ function finish(){
   const b=data.best[level];
   if(!b||pushes<b.pushes||(pushes===b.pushes&&moves<b.moves))data.best[level]={moves,pushes};
   if(level+1<LEVELS.length)data.unlocked=Math.max(data.unlocked,level+2);
-  data.progress=null;save();beep(880,.25);
+  delete data.progresses[level];save();beep(880,.25);
   render();
   $("clearStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
   $("clearText").textContent=LEVELS[level].name+"を収めました。歩数"+moves+"・押した回数"+pushes+"（星"+stars+"つ）";
@@ -309,8 +358,9 @@ function render(){
     const locked=i>=data.unlocked;
     btn.disabled=locked;
     btn.setAttribute("aria-current",String(i===level));
-    btn.setAttribute("aria-label",L.name+(locked?"（未解放）":data.stars[i]?"（星"+data.stars[i]+"つ）":""));
-    btn.innerHTML=(i+1)+"<small>"+(locked?"鍵":data.stars[i]?"★".repeat(data.stars[i]):"・")+"</small>";
+    const mid=!locked&&!!data.progresses[i]&&(data.progresses[i].moves>0);
+    btn.setAttribute("aria-label",L.name+(locked?"（未解放）":data.stars[i]?"（星"+data.stars[i]+"つ）":"")+(mid?"（途中経過あり）":""));
+    btn.innerHTML=(i+1)+"<small>"+(locked?"鍵":mid?"途中":data.stars[i]?"★".repeat(data.stars[i]):"・")+"</small>";
     btn.addEventListener("click",()=>{startLevel(i,true);setStatus(L.name+"を開きました。");});
     lv.appendChild(btn);
   });
@@ -327,7 +377,7 @@ function render(){
     bd.appendChild(c);
   }
   bd.setAttribute("aria-label",LEVELS[level].name+"の盤面。印の上の箱 "+onTargetCount()+" / "+boxes.length+"、歩数"+moves+"、押した回数"+pushes);
-  if(!cleared&&!cornered())setStatus(onTargetCount()>0?"よい調子です。残りの箱も朱の印へ。":"木箱を押して朱の印へ収めましょう。");
+  if(!cleared&&!deadlocked())setStatus(onTargetCount()>0?"よい調子です。残りの箱も朱の印へ。":"木箱を押して朱の印へ収めましょう。");
 }
 document.querySelectorAll(".dpad button").forEach(b=>{
   b.addEventListener("click",()=>{const[dX,dY]=b.dataset.dir.split(",").map(Number);move(dX,dY);});
@@ -357,7 +407,7 @@ function resetLevel(){
     return;
   }
   clearTimeout(resetTimer);resetArmed=false;$("resetBtn").textContent="面を最初から（R）";
-  data.progress=null;$("clearBox").classList.add("hidden");
+  delete data.progresses[level];$("clearBox").classList.add("hidden");
   startLevel(level,false);setStatus("面を最初からに戻しました。");
 }
 $("resetBtn").addEventListener("click",resetLevel);
@@ -372,7 +422,7 @@ $("copyBtn").addEventListener("click",async()=>{
   const lines=["倉庫帖の記録","位: "+RANKS.filter(r=>total>=r[0]).pop()[1]+" / 星 "+total+" / "+LEVELS.length*3];
   LEVELS.forEach((L,i)=>{
     const b=data.best[i];
-    lines.push(L.name+": "+(data.stars[i]?"★".repeat(data.stars[i])+"（最少 押す"+b.pushes+"回・"+b.moves+"歩）":"未収納"));
+    lines.push(L.name+": "+(data.stars[i]?"★".repeat(data.stars[i])+(b?"（最少 押す"+b.pushes+"回・"+b.moves+"歩）":""):"未収納"));
   });
   try{await navigator.clipboard.writeText(lines.join("\n"));$("copyMsg").textContent="記録をコピーしました。";}
   catch(e){$("copyMsg").textContent="コピーできませんでした。ブラウザの権限を確認してください。";}
@@ -389,7 +439,7 @@ $("wipeBtn").addEventListener("click",()=>{
   startLevel(0,false);setStatus("記録を消して、最初から始めます。");
 });
 startLevel(data.current,true);
-if(data.progress&&data.progress.level===level&&(moves>0))setStatus("前回の続きから再開しました。");
+if(data.progresses[level]&&moves>0)setStatus("前回の続きから再開しました。");
 </script>
 <script src="https://studysaltmuse.github.io/rating.js" defer></script>
 </body>
