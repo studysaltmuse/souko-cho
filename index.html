@@ -90,7 +90,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
 <a class="skip" href="#main">本文へ</a>
 <header><div class="wrap">
   <h1>倉庫帖<span class="en">SOUKO-CHO — CRATES ON THE VERMILION MARKS</span></h1>
-  <p class="lede">木箱を押して、朱の印の上へすべて収める倉庫パズルです。引くことはできません。隅や壁際へ押し込めば詰みますが、詰みはその場で知らせ、手戻りで何度でも立て直せます。全10面、押した回数が少ないほど星が増えます。</p>
+  <p class="lede">木箱を押して、朱の印の上へすべて収める倉庫パズルです。引くことはできません。隅や壁際へ押し込めば詰みますが、詰みはその場で知らせ、手戻りで何度でも立て直せます。全10面、押した回数と歩数が少ないほど星が増えます。</p>
 </div></header>
 <main id="main" class="wrap">
   <section class="panel" aria-labelledby="h-record">
@@ -111,7 +111,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
   <section class="panel" aria-labelledby="h-levels">
     <h2 id="h-levels">面を選ぶ</h2>
     <div class="levels" id="levels" role="group" aria-label="面の選択"></div>
-    <p class="note">面を収めると次の面が開きます。星は押した回数で決まります（目安以内で星3つ）。</p>
+    <p class="note">面を収めると次の面が開きます。星は押した回数と歩数の両方で決まります（どちらも目安以内で星3つ）。目安は最短手から少し余裕を持たせた値です。</p>
   </section>
 
   <section class="panel" aria-labelledby="h-board">
@@ -120,6 +120,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
       <div><span>歩数</span><b id="moves">0</b></div>
       <div><span>押した回数</span><b id="pushes">0</b></div>
       <div><span>星3つの目安（押す回数）</span><b id="par">1</b></div>
+      <div><span>星3つの目安（歩数）</span><b id="parMoves">3</b></div>
       <div><span>印の上の箱</span><b id="onTarget">0 / 1</b></div>
     </div>
     <div class="board-wrap">
@@ -151,16 +152,16 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
 "use strict";
 /* # 壁 / . 印 / $ 箱 / @ 蔵人 / 空白 床 */
 const LEVELS=[
-{name:"一の蔵",par:1,map:["#####","#@$.#","#####"]},
-{name:"二の蔵",par:1,map:["######","#    #","# @$ #","#  . #","######"]},
-{name:"三の蔵",par:4,map:["#######","#     #","# $ $ #","#  @  #","# . . #","#######"]},
-{name:"四の蔵",par:6,map:["########","#      #","# ..$$ #","#  @   #","#      #","########"]},
-{name:"五の蔵",par:6,map:["########","#  #   #","#  $ . #","# @# $ #","#  $ . #","#    . #","########"]},
-{name:"六の蔵",par:8,map:["#########","#       #","# $$ $$ #","#   @   #","# .. .. #","#       #","#########"]},
-{name:"七の蔵",par:8,map:["#########","#   #   #","# $ # $ #","# $ @   #","# . # . #","#   .   #","#########"]},
-{name:"八の蔵",par:10,map:["##########","#        #","#  $  $  #","# ##  ## #","#  @     #","#  .  .  #","#        #","##########"]},
-{name:"九の蔵",par:11,map:["##########","#        #","# $ $ $  #","#  #     #","#  @  $  #","# . . .  #","#     .  #","##########"]},
-{name:"十の蔵",par:17,map:["###########","#         #","# $  #  $ #","#    #    #","#  $ @ $  #","#         #","# .  #  . #","# .  .    #","###########"]}
+{name:"一の蔵",par:1,parMoves:3,map:["#####","#@$.#","#####"]},
+{name:"二の蔵",par:1,parMoves:5,map:["######","#    #","# @$ #","#  . #","######"]},
+{name:"三の蔵",par:4,parMoves:14,map:["#######","#     #","# $ $ #","#  @  #","# . . #","#######"]},
+{name:"四の蔵",par:6,parMoves:19,map:["########","#      #","# ..$$ #","#  @   #","#      #","########"]},
+{name:"五の蔵",par:6,parMoves:29,map:["########","#  #   #","#  $ . #","# @# $ #","#  $ . #","#    . #","########"]},
+{name:"六の蔵",par:8,parMoves:28,map:["#########","#       #","# $$ $$ #","#   @   #","# .. .. #","#       #","#########"]},
+{name:"七の蔵",par:8,parMoves:35,map:["#########","#   #   #","# $ # $ #","# $ @   #","# . # . #","#   .   #","#########"]},
+{name:"八の蔵",par:10,parMoves:39,map:["##########","#        #","#  $  $  #","# ##  ## #","#  @     #","#  .  .  #","#        #","##########"]},
+{name:"九の蔵",par:11,parMoves:39,map:["##########","#        #","# $ $ $  #","#  #     #","#  @  $  #","# . . .  #","#     .  #","##########"]},
+{name:"十の蔵",par:17,parMoves:53,map:["###########","#         #","# $  #  $ #","#    #    #","#  $ @ $  #","#         #","# .  #  . #","# .  .    #","###########"]}
 ];
 const RANKS=[[0,"見習い"],[3,"荷運び"],[8,"蔵番"],[14,"蔵の目利き"],[21,"倉庫の主"],[28,"蔵帖の主"]];
 const KEY="souko-cho-v1";
@@ -319,8 +320,10 @@ function move(dx,dy){
 }
 function finish(){
   cleared=true;
-  const par=LEVELS[level].par;
-  const stars=pushes<=par?3:(pushes<=par+3?2:1);
+  const par=LEVELS[level].par,parMoves=LEVELS[level].parMoves;
+  const pushGrade=pushes<=par?3:(pushes<=par+3?2:1);
+  const moveGrade=moves<=parMoves?3:(moves<=Math.ceil(parMoves*1.5)?2:1);
+  const stars=Math.min(pushGrade,moveGrade);
   if(!data.stars[level]||stars>data.stars[level])data.stars[level]=stars;
   const b=data.best[level];
   if(!b||pushes<b.pushes||(pushes===b.pushes&&moves<b.moves))data.best[level]={moves,pushes};
@@ -328,7 +331,8 @@ function finish(){
   delete data.progresses[level];save();beep(880,.25);
   render();
   $("clearStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
-  $("clearText").textContent=LEVELS[level].name+"を収めました。歩数"+moves+"・押した回数"+pushes+"（星"+stars+"つ）";
+  $("clearText").textContent=LEVELS[level].name+"を収めました。押す"+pushes+"回（目安"+par+"回）・"+moves+"歩（目安"+parMoves+"歩）で星"+stars+"つ"
+    +(stars<3?(pushGrade<moveGrade?"。押す回数を減らすと星が増えます。":moveGrade<pushGrade?"。歩く道筋を短くすると星が増えます。":"。押す回数と歩数の両方を減らすと星が増えます。"):"。見事な収め方です。");
   $("clearBox").classList.remove("hidden");
   $("nextBtn").textContent=level+1<LEVELS.length?"次の面へ":"面の一覧へ戻る";
   setStatus("すべての箱が朱の印に収まりました。");
@@ -342,7 +346,7 @@ function undo(){
 function render(){
   $("levelName").textContent=LEVELS[level].name+"（"+(level+1)+" / "+LEVELS.length+"）";
   $("moves").textContent=moves;$("pushes").textContent=pushes;
-  $("par").textContent=LEVELS[level].par;
+  $("par").textContent=LEVELS[level].par;$("parMoves").textContent=LEVELS[level].parMoves;
   $("onTarget").textContent=onTargetCount()+" / "+boxes.length;
   const total=Object.values(data.stars).reduce((a,b)=>a+b,0);
   $("totalStars").textContent=total+" / "+LEVELS.length*3;
