@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#22304a">
+<meta name="color-scheme" content="light">
+<title>倉庫帖（Souko-chō）— 木箱を朱の印へ</title>
+<meta name="description" content="木箱を押して朱の印へ収める倉庫パズル10面。手戻り・詰み警告・星・解放・位つき。">
+<style>
+:root{
+  --paper:#f4ecd9; --surface:#fffaf0; --ink:#26303c; --muted:#5c665f;
+  --wall:#22304a; --floor:#e9dcbc; --crate:#b5762f; --crate-dark:#7c4a1a;
+  --shu:#b83a26; --teal:#1f6f5b; --line:#d8c9a3; --gold:#9a6b12;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  line-height:1.65;font-size:16px}
+a{color:var(--teal)}
+.skip{position:absolute;left:-9999px;top:0;background:var(--wall);color:#fff;padding:14px 18px;z-index:10}
+.skip:focus{left:0;min-height:48px}
+header{background:var(--wall);color:#f4ecd9;padding:28px 20px 22px}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{margin:0;font-size:clamp(30px,6vw,44px);letter-spacing:.08em;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700}
+h1 .en{display:block;font-size:13px;letter-spacing:.28em;color:#cdbf9d;font-family:system-ui,sans-serif;margin-top:6px}
+.lede{margin:10px 0 0;max-width:62ch;color:#e6dcc2}
+main{padding:20px 0 48px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 16px;
+  box-shadow:0 1px 2px rgba(60,45,15,.08),0 8px 24px rgba(60,45,15,.07)}
+h2{font-size:19px;margin:0 0 10px;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;font-variant-numeric:tabular-nums}
+.stats b{font-size:20px}
+.stats span{color:var(--muted);font-size:13px;display:block}
+.levels{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid var(--shu);outline-offset:2px}
+.lv{min-width:52px;min-height:52px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:4px 6px;line-height:1.25}
+.lv small{display:block;font-size:11px;color:var(--gold);letter-spacing:1px}
+.lv[aria-current="true"]{background:var(--wall);color:#fff;border-color:var(--wall)}
+.lv[aria-current="true"] small{color:#f0d48a}
+.lv:disabled{opacity:.45;cursor:not-allowed}
+.board-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+#board{display:grid;gap:0;background:var(--floor);border:6px solid var(--crate-dark);border-radius:8px;
+  width:min(100%,520px);touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center}
+.cell.wall{background:var(--wall);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cell.floor{background:
+  linear-gradient(rgba(124,74,26,.10) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(124,74,26,.10) 1px,transparent 1px),var(--floor);
+  background-size:50% 50%}
+.target{position:absolute;inset:22%;border:3px solid var(--shu);border-radius:50%;opacity:.85}
+.crate{position:absolute;inset:9%;border-radius:6px;background:
+  linear-gradient(45deg,transparent 46%,rgba(60,35,8,.55) 46%,rgba(60,35,8,.55) 54%,transparent 54%),
+  linear-gradient(-45deg,transparent 46%,rgba(60,35,8,.55) 46%,rgba(60,35,8,.55) 54%,transparent 54%),
+  linear-gradient(180deg,#c98a3f,#a56624);
+  border:3px solid var(--crate-dark);box-shadow:0 2px 3px rgba(60,35,8,.35);
+  transition:transform .12s ease-out}
+.crate.on{background:
+  linear-gradient(45deg,transparent 46%,rgba(60,35,8,.5) 46%,rgba(60,35,8,.5) 54%,transparent 54%),
+  linear-gradient(-45deg,transparent 46%,rgba(60,35,8,.5) 46%,rgba(60,35,8,.5) 54%,transparent 54%),
+  linear-gradient(180deg,#d9a84e,#b57f22);border-color:var(--shu)}
+.player{position:absolute;inset:16%;border-radius:50%;background:var(--teal);border:3px solid #123f33;
+  box-shadow:0 2px 3px rgba(0,0,0,.3);transition:transform .12s ease-out}
+.player::after{content:"";position:absolute;left:50%;top:16%;width:34%;height:34%;transform:translateX(-50%);
+  border-radius:50%;background:#f2d7b6}
+.status{min-height:1.7em;text-align:center;font-weight:700}
+.status.warn{color:var(--shu)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.btn{min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700}
+.btn.primary{background:var(--shu);border-color:var(--shu);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.dpad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:6px;justify-content:center}
+.dpad button{border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;color:var(--ink)}
+.dpad .up{grid-area:1/2}.dpad .left{grid-area:2/1}.dpad .right{grid-area:2/3}.dpad .down{grid-area:3/2}
+.clear{border:2px solid var(--gold);background:#fdf3d7;border-radius:var(--radius);padding:16px;text-align:center}
+.clear .stars{font-size:30px;color:var(--gold);letter-spacing:6px}
+.hidden{display:none}
+.note{color:var(--muted);font-size:14px}
+footer{padding:0 0 90px;color:var(--muted);font-size:14px}
+footer a{display:inline-flex;align-items:center;min-height:48px;padding:0 6px}
+kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-family:inherit}
+@media (prefers-reduced-motion:reduce){.crate,.player{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ</a>
+<header><div class="wrap">
+  <h1>倉庫帖<span class="en">SOUKO-CHO — CRATES ON THE VERMILION MARKS</span></h1>
+  <p class="lede">木箱を押して、朱の印の上へすべて収める倉庫パズルです。引くことはできません。隅へ押し込めば詰みますが、手戻りで何度でも立て直せます。全10面、押した回数が少ないほど星が増えます。</p>
+</div></header>
+<main id="main" class="wrap">
+  <section class="panel" aria-labelledby="h-record">
+    <h2 id="h-record">倉庫の記録</h2>
+    <div class="stats">
+      <div><span>位</span><b id="rank">見習い</b></div>
+      <div><span>星の合計</span><b id="totalStars">0 / 30</b></div>
+      <div><span>収めた面</span><b id="cleared">0 / 10</b></div>
+    </div>
+    <div class="controls" style="justify-content:flex-start;margin-top:12px">
+      <button class="btn" id="copyBtn" type="button">記録をコピーする</button>
+      <button class="btn" id="soundBtn" type="button" aria-pressed="true">音：あり</button>
+      <button class="btn" id="wipeBtn" type="button">記録を消す</button>
+    </div>
+    <p class="note" id="copyMsg" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-levels">
+    <h2 id="h-levels">面を選ぶ</h2>
+    <div class="levels" id="levels" role="group" aria-label="面の選択"></div>
+    <p class="note">面を収めると次の面が開きます。星は押した回数で決まります（目安以内で星3つ）。</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-board">
+    <h2 id="h-board"><span id="levelName">一の蔵</span></h2>
+    <div class="stats" style="margin-bottom:12px">
+      <div><span>歩数</span><b id="moves">0</b></div>
+      <div><span>押した回数</span><b id="pushes">0</b></div>
+      <div><span>星3つの目安（押す回数）</span><b id="par">1</b></div>
+      <div><span>印の上の箱</span><b id="onTarget">0 / 1</b></div>
+    </div>
+    <div class="board-wrap">
+      <div id="board" role="img" aria-label="倉庫の盤面"></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="clear hidden" id="clearBox">
+        <div class="stars" id="clearStars" aria-hidden="true">★★★</div>
+        <p id="clearText" style="margin:6px 0 12px;font-weight:700"></p>
+        <button class="btn primary" id="nextBtn" type="button">次の面へ</button>
+      </div>
+      <div class="dpad" role="group" aria-label="移動ボタン">
+        <button class="up" type="button" data-dir="0,-1" aria-label="上へ">▲</button>
+        <button class="left" type="button" data-dir="-1,0" aria-label="左へ">◀</button>
+        <button class="right" type="button" data-dir="1,0" aria-label="右へ">▶</button>
+        <button class="down" type="button" data-dir="0,1" aria-label="下へ">▼</button>
+      </div>
+      <div class="controls">
+        <button class="btn" id="undoBtn" type="button">一手戻す（U）</button>
+        <button class="btn" id="resetBtn" type="button">面を最初から（R）</button>
+      </div>
+      <p class="note">矢印キー・<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>、盤面のスワイプでも動きます。途中経過は自動で保存され、再読み込みで続きから遊べます。</p>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a href="https://studysaltmuse.github.io/">Museの工房へ戻る</a>
+</footer>
+<script>
+"use strict";
+/* # 壁 / . 印 / $ 箱 / @ 蔵人 / 空白 床 */
+const LEVELS=[
+{name:"一の蔵",par:1,map:["#####","#@$.#","#####"]},
+{name:"二の蔵",par:1,map:["######","#    #","# @$ #","#  . #","######"]},
+{name:"三の蔵",par:4,map:["#######","#     #","# $ $ #","#  @  #","# . . #","#######"]},
+{name:"四の蔵",par:6,map:["########","#      #","# ..$$ #","#  @   #","#      #","########"]},
+{name:"五の蔵",par:6,map:["########","#  #   #","#  $ . #","# @# $ #","#  $ . #","#    . #","########"]},
+{name:"六の蔵",par:8,map:["#########","#       #","# $$ $$ #","#   @   #","# .. .. #","#       #","#########"]},
+{name:"七の蔵",par:8,map:["#########","#   #   #","# $ # $ #","# $ @   #","# . # . #","#   .   #","#########"]},
+{name:"八の蔵",par:10,map:["##########","#        #","#  $  $  #","# ##  ## #","#  @     #","#  .  .  #","#        #","##########"]},
+{name:"九の蔵",par:11,map:["##########","#        #","# $ $ $  #","#  #     #","#  @  $  #","# . . .  #","#     .  #","##########"]},
+{name:"十の蔵",par:17,map:["###########","#         #","# $  #  $ #","#    #    #","#  $ @ $  #","#         #","# .  #  . #","# .  .    #","###########"]}
+];
+const RANKS=[[0,"見習い"],[3,"荷運び"],[8,"蔵番"],[14,"蔵の目利き"],[21,"倉庫の主"],[28,"蔵帖の主"]];
+const KEY="souko-cho-v1";
+const $=id=>document.getElementById(id);
+const key=(x,y)=>x+","+y;
+
+function parseLevel(i){
+  const rows=LEVELS[i].map,walls=new Set(),targets=new Set();let boxes=[],player=null;
+  rows.forEach((row,y)=>{[...row].forEach((c,x)=>{
+    if(c==="#")walls.add(key(x,y));
+    if(c==="."||c==="*"||c==="+")targets.add(key(x,y));
+    if(c==="$"||c==="*")boxes.push([x,y]);
+    if(c==="@"||c==="+")player=[x,y];
+  });});
+  return {w:Math.max(...rows.map(r=>r.length)),h:rows.length,walls,targets,boxes,player};
+}
+function sanitize(raw){
+  const d={unlocked:1,stars:{},best:{},sound:true,current:0,progress:null};
+  if(!raw||typeof raw!=="object")return d;
+  if(Number.isInteger(raw.unlocked))d.unlocked=Math.min(LEVELS.length,Math.max(1,raw.unlocked));
+  if(typeof raw.sound==="boolean")d.sound=raw.sound;
+  if(Number.isInteger(raw.current)&&raw.current>=0&&raw.current<d.unlocked)d.current=raw.current;
+  for(const src of ["stars","best"]){
+    if(raw[src]&&typeof raw[src]==="object"){
+      for(let i=0;i<LEVELS.length;i++){
+        const v=raw[src][i];
+        if(src==="stars"&&Number.isInteger(v)&&v>=1&&v<=3)d.stars[i]=v;
+        if(src==="best"&&v&&Number.isInteger(v.moves)&&Number.isInteger(v.pushes)&&v.moves>=0&&v.pushes>=0)
+          d.best[i]={moves:v.moves,pushes:v.pushes};
+      }
+    }
+  }
+  const p=raw.progress;
+  if(p&&Number.isInteger(p.level)&&p.level>=0&&p.level<d.unlocked&&Array.isArray(p.boxes)
+     &&Array.isArray(p.player)&&Number.isInteger(p.moves)&&Number.isInteger(p.pushes)&&p.moves>=0&&p.pushes>=0){
+    const L=parseLevel(p.level),seen=new Set();let ok=p.boxes.length===L.boxes.length;
+    const boxes=[];
+    for(const b of p.boxes){
+      if(!Array.isArray(b)||!Number.isInteger(b[0])||!Number.isInteger(b[1])){ok=false;break;}
+      const k=key(b[0],b[1]);
+      if(b[0]<0||b[1]<0||b[0]>=L.w||b[1]>=L.h||L.walls.has(k)||seen.has(k)){ok=false;break;}
+      seen.add(k);boxes.push([b[0],b[1]]);
+    }
+    const pl=p.player;
+    if(ok&&(!Number.isInteger(pl[0])||!Number.isInteger(pl[1])||pl[0]<0||pl[1]<0||pl[0]>=L.w||pl[1]>=L.h||L.walls.has(key(pl[0],pl[1]))||seen.has(key(pl[0],pl[1]))))ok=false;
+    if(ok)d.progress={level:p.level,boxes,player:[pl[0],pl[1]],moves:p.moves,pushes:p.pushes};
+  }
+  return d;
+}
+let data;
+try{data=sanitize(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){data=sanitize(null);}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(data));return true;}
+  catch(e){setStatus("保存できませんでした。ブラウザの保存容量を確認してください。",true);return false;}
+}
+
+let level=data.current,board=parseLevel(level),boxes,player,moves,pushes,history=[],cleared=false;
+function startLevel(i,keepProgress){
+  level=i;board=parseLevel(i);history=[];cleared=false;
+  const p=data.progress;
+  if(keepProgress&&p&&p.level===i){boxes=p.boxes.map(b=>[...b]);player=[...p.player];moves=p.moves;pushes=p.pushes;}
+  else{boxes=board.boxes.map(b=>[...b]);player=[...board.player];moves=0;pushes=0;}
+  data.current=i;saveProgress();render();
+}
+function saveProgress(){
+  data.progress={level,boxes:boxes.map(b=>[...b]),player:[...player],moves,pushes};
+  save();
+}
+function boxAt(x,y){return boxes.findIndex(b=>b[0]===x&&b[1]===y);}
+function isWall(x,y){return board.walls.has(key(x,y));}
+function onTargetCount(){return boxes.filter(b=>board.targets.has(key(b[0],b[1]))).length;}
+function cornered(){
+  return boxes.some(([x,y])=>!board.targets.has(key(x,y))&&
+    ((isWall(x-1,y)||isWall(x+1,y))&&(isWall(x,y-1)||isWall(x,y+1)))&&
+    ((isWall(x-1,y)&&isWall(x,y-1))||(isWall(x+1,y)&&isWall(x,y-1))||(isWall(x-1,y)&&isWall(x,y+1))||(isWall(x+1,y)&&isWall(x,y+1))));
+}
+let audio=null;
+function beep(freq,dur){
+  if(!data.sound)return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=freq;o.type="sine";g.gain.setValueAtTime(.12,audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);
+    o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+dur);
+  }catch(e){}
+}
+function setStatus(msg,warn){
+  const s=$("status");s.textContent=msg;s.classList.toggle("warn",!!warn);
+}
+function move(dx,dy){
+  if(cleared)return;
+  const nx=player[0]+dx,ny=player[1]+dy;
+  if(isWall(nx,ny))return;
+  const bi=boxAt(nx,ny);
+  history.push({boxes:boxes.map(b=>[...b]),player:[...player],moves,pushes});
+  if(history.length>400)history.shift();
+  if(bi>=0){
+    const bx=nx+dx,by=ny+dy;
+    if(isWall(bx,by)||boxAt(bx,by)>=0){history.pop();beep(140,.08);return;}
+    boxes[bi]=[bx,by];pushes++;beep(board.targets.has(key(bx,by))?660:220,.1);
+  }
+  player=[nx,ny];moves++;
+  if(onTargetCount()===boxes.length){finish();return;}
+  saveProgress();render();
+  if(cornered())setStatus("箱が隅に入って動かせません。「一手戻す」で立て直しましょう。",true);
+}
+function finish(){
+  cleared=true;
+  const par=LEVELS[level].par;
+  const stars=pushes<=par?3:(pushes<=par+3?2:1);
+  if(!data.stars[level]||stars>data.stars[level])data.stars[level]=stars;
+  const b=data.best[level];
+  if(!b||pushes<b.pushes||(pushes===b.pushes&&moves<b.moves))data.best[level]={moves,pushes};
+  if(level+1<LEVELS.length)data.unlocked=Math.max(data.unlocked,level+2);
+  data.progress=null;save();beep(880,.25);
+  render();
+  $("clearStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
+  $("clearText").textContent=LEVELS[level].name+"を収めました。歩数"+moves+"・押した回数"+pushes+"（星"+stars+"つ）";
+  $("clearBox").classList.remove("hidden");
+  $("nextBtn").textContent=level+1<LEVELS.length?"次の面へ":"面の一覧へ戻る";
+  setStatus("すべての箱が朱の印に収まりました。");
+}
+function undo(){
+  const h=history.pop();if(!h)return;
+  boxes=h.boxes;player=h.player;moves=h.moves;pushes=h.pushes;cleared=false;
+  $("clearBox").classList.add("hidden");
+  saveProgress();render();setStatus("一手戻しました。");
+}
+function render(){
+  $("levelName").textContent=LEVELS[level].name+"（"+(level+1)+" / "+LEVELS.length+"）";
+  $("moves").textContent=moves;$("pushes").textContent=pushes;
+  $("par").textContent=LEVELS[level].par;
+  $("onTarget").textContent=onTargetCount()+" / "+boxes.length;
+  const total=Object.values(data.stars).reduce((a,b)=>a+b,0);
+  $("totalStars").textContent=total+" / "+LEVELS.length*3;
+  $("cleared").textContent=Object.keys(data.stars).length+" / "+LEVELS.length;
+  $("rank").textContent=RANKS.filter(r=>total>=r[0]).pop()[1];
+  $("soundBtn").textContent="音："+(data.sound?"あり":"なし");
+  $("soundBtn").setAttribute("aria-pressed",String(data.sound));
+  $("undoBtn").disabled=history.length===0;
+  const lv=$("levels");lv.innerHTML="";
+  LEVELS.forEach((L,i)=>{
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="lv";
+    const locked=i>=data.unlocked;
+    btn.disabled=locked;
+    btn.setAttribute("aria-current",String(i===level));
+    btn.setAttribute("aria-label",L.name+(locked?"（未解放）":data.stars[i]?"（星"+data.stars[i]+"つ）":""));
+    btn.innerHTML=(i+1)+"<small>"+(locked?"鍵":data.stars[i]?"★".repeat(data.stars[i]):"・")+"</small>";
+    btn.addEventListener("click",()=>{startLevel(i,true);setStatus(L.name+"を開きました。");});
+    lv.appendChild(btn);
+  });
+  const bd=$("board");
+  bd.style.gridTemplateColumns="repeat("+board.w+",1fr)";
+  bd.innerHTML="";
+  const boxSet=new Map(boxes.map(b=>[key(b[0],b[1]),b]));
+  for(let y=0;y<board.h;y++)for(let x=0;x<board.w;x++){
+    const c=document.createElement("div"),k=key(x,y);
+    c.className="cell "+(board.walls.has(k)?"wall":"floor");
+    if(board.targets.has(k)){const t=document.createElement("div");t.className="target";c.appendChild(t);}
+    if(boxSet.has(k)){const t=document.createElement("div");t.className="crate"+(board.targets.has(k)?" on":"");c.appendChild(t);}
+    if(player[0]===x&&player[1]===y){const t=document.createElement("div");t.className="player";c.appendChild(t);}
+    bd.appendChild(c);
+  }
+  bd.setAttribute("aria-label",LEVELS[level].name+"の盤面。印の上の箱 "+onTargetCount()+" / "+boxes.length+"、歩数"+moves+"、押した回数"+pushes);
+  if(!cleared&&!cornered())setStatus(onTargetCount()>0?"よい調子です。残りの箱も朱の印へ。":"木箱を押して朱の印へ収めましょう。");
+}
+document.querySelectorAll(".dpad button").forEach(b=>{
+  b.addEventListener("click",()=>{const[dX,dY]=b.dataset.dir.split(",").map(Number);move(dX,dY);});
+});
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  const dirs={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+  if(dirs[k]){e.preventDefault();move(dirs[k][0],dirs[k][1]);}
+  else if(k==="u")undo();
+  else if(k==="r")resetLevel();
+});
+let touchStart=null;
+$("board").addEventListener("pointerdown",e=>{touchStart=[e.clientX,e.clientY];});
+$("board").addEventListener("pointerup",e=>{
+  if(!touchStart)return;
+  const dx=e.clientX-touchStart[0],dy=e.clientY-touchStart[1];touchStart=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  if(Math.abs(dx)>Math.abs(dy))move(Math.sign(dx),0);else move(0,Math.sign(dy));
+});
+$("undoBtn").addEventListener("click",undo);
+let resetArmed=false,resetTimer=null;
+function resetLevel(){
+  if(!resetArmed){
+    resetArmed=true;$("resetBtn").textContent="本当に最初から戻す";
+    resetTimer=setTimeout(()=>{resetArmed=false;$("resetBtn").textContent="面を最初から（R）";},3000);
+    return;
+  }
+  clearTimeout(resetTimer);resetArmed=false;$("resetBtn").textContent="面を最初から（R）";
+  data.progress=null;$("clearBox").classList.add("hidden");
+  startLevel(level,false);setStatus("面を最初からに戻しました。");
+}
+$("resetBtn").addEventListener("click",resetLevel);
+$("nextBtn").addEventListener("click",()=>{
+  $("clearBox").classList.add("hidden");
+  if(level+1<LEVELS.length)startLevel(level+1,true);
+  else{render();setStatus("全10面を収めました。星を増やす旅が残っています。");}
+});
+$("soundBtn").addEventListener("click",()=>{data.sound=!data.sound;save();render();});
+$("copyBtn").addEventListener("click",async()=>{
+  const total=Object.values(data.stars).reduce((a,b)=>a+b,0);
+  const lines=["倉庫帖の記録","位: "+RANKS.filter(r=>total>=r[0]).pop()[1]+" / 星 "+total+" / "+LEVELS.length*3];
+  LEVELS.forEach((L,i)=>{
+    const b=data.best[i];
+    lines.push(L.name+": "+(data.stars[i]?"★".repeat(data.stars[i])+"（最少 押す"+b.pushes+"回・"+b.moves+"歩）":"未収納"));
+  });
+  try{await navigator.clipboard.writeText(lines.join("\n"));$("copyMsg").textContent="記録をコピーしました。";}
+  catch(e){$("copyMsg").textContent="コピーできませんでした。ブラウザの権限を確認してください。";}
+});
+let wipeArmed=false,wipeTimer=null;
+$("wipeBtn").addEventListener("click",()=>{
+  if(!wipeArmed){
+    wipeArmed=true;$("wipeBtn").textContent="本当に記録を消す";
+    wipeTimer=setTimeout(()=>{wipeArmed=false;$("wipeBtn").textContent="記録を消す";},3000);
+    return;
+  }
+  clearTimeout(wipeTimer);wipeArmed=false;$("wipeBtn").textContent="記録を消す";
+  data=sanitize(null);save();$("clearBox").classList.add("hidden");
+  startLevel(0,false);setStatus("記録を消して、最初から始めます。");
+});
+startLevel(data.current,true);
+if(data.progress&&data.progress.level===level&&(moves>0))setStatus("前回の続きから再開しました。");
+</script>
+<script src="https://studysaltmuse.github.io/rating.js" defer></script>
+</body>
+</html>
